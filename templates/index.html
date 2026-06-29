@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UrbanScope — Land Cover Intelligence</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon"><i class="fas fa-satellite"></i></div>
+      <div>
+        <div class="brand-name">UrbanScope</div>
+        <div class="brand-sub">LAND COVER AI</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-label">Overview</div>
+      <a class="nav-item active" onclick="nav('dashboard')">
+        <i class="fas fa-chart-pie"></i> Dashboard
+      </a>
+
+      <div class="nav-label">Data</div>
+      <a class="nav-item" onclick="nav('upload')">
+        <i class="fas fa-upload"></i> Upload Dataset
+      </a>
+
+      <div class="nav-label">Models</div>
+      <a class="nav-item" onclick="nav('train')">
+        <i class="fas fa-brain"></i> Train Models
+      </a>
+      <a class="nav-item" onclick="nav('compare')">
+        <i class="fas fa-table-columns"></i> Compare Models
+      </a>
+
+      <div class="nav-label">Inference</div>
+      <a class="nav-item" onclick="nav('predict')">
+        <i class="fas fa-wand-magic-sparkles"></i> Predict
+      </a>
+
+      <div class="nav-label">Analysis</div>
+      <a class="nav-item" onclick="nav('insights')">
+        <i class="fas fa-lightbulb"></i> Insights
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">UrbanScope v2.0 &nbsp;·&nbsp; scikit-learn</div>
+  </aside>
+
+  <!-- ── Main ────────────────────────────────────────────────────────────── -->
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="topbarTitle">Dashboard</span>
+      <span class="topbar-badge" id="trainedBadge">Not Trained</span>
+    </div>
+
+    <div class="content">
+
+      <!-- ── DASHBOARD ──────────────────────────────────────────────────── -->
+      <section id="sec-dashboard" class="section active">
+        <div class="page-header">
+          <h1>Intelligence Dashboard</h1>
+          <p>Overview of dataset, model performance, and key metrics</p>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-icon green"><i class="fas fa-database"></i></div>
+            <div class="stat-label">Total Samples</div>
+            <div class="stat-value accent" id="st-samples">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><i class="fas fa-trophy"></i></div>
+            <div class="stat-label">Best Model</div>
+            <div class="stat-value" id="st-best" style="font-size:15px;margin-top:4px;">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon blue"><i class="fas fa-percent"></i></div>
+            <div class="stat-label">Best Accuracy</div>
+            <div class="stat-value accent" id="st-acc">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple"><i class="fas fa-robot"></i></div>
+            <div class="stat-label">Models Trained</div>
+            <div class="stat-value" id="st-models">4</div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="charts-row">
+          <div class="card">
+            <div class="card-title"><i class="fas fa-chart-bar"></i> Accuracy Comparison</div>
+            <div class="chart-wrap"><canvas id="accChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><i class="fas fa-sitemap"></i> Feature Importance (Random Forest)</div>
+            <div class="chart-wrap"><canvas id="featChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Confusion Matrix on Dashboard -->
+        <div class="card">
+          <div class="card-title"><i class="fas fa-grid-2"></i> Confusion Matrix</div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+            <select class="form-select" id="dash-cm-select" onchange="loadCM('dash-cm-select','dash-cm-out')" style="max-width:200px;">
+              <option value="">Select model…</option>
+            </select>
+          </div>
+          <div class="cm-wrap" id="dash-cm-out"></div>
+        </div>
+
+        <!-- Insights preview on dashboard -->
+        <div class="card">
+          <div class="card-title"><i class="fas fa-lightbulb"></i> Key Insights</div>
+          <div class="insights-list" id="dash-insights">
+            <div style="color:var(--muted);font-size:13px;">Train models to generate insights.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── UPLOAD ──────────────────────────────────────────────────────── -->
+      <section id="sec-upload" class="section">
+        <div class="page-header">
+          <h1>Upload Dataset</h1>
+          <p>Upload a CSV with feature columns. Include a <code style="color:var(--accent)">class</code> column for training/evaluation, or omit it for prediction.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><i class="fas fa-file-csv"></i> CSV File</div>
+          <div class="upload-zone" id="uploadZone" onclick="document.getElementById('csvInput').click()">
+            <i class="fas fa-cloud-arrow-up"></i>
+            <p>Drag & drop your CSV here or <span>click to browse</span></p>
+            <p style="margin-top:6px;font-size:11px;">With <strong>class</strong> column → Training / Evaluation &nbsp;|&nbsp; Without → Prediction only</p>
+          </div>
+          <input type="file" id="csvInput" accept=".csv" style="display:none" onchange="handleUpload(this)">
+          <div class="alert alert-success" id="upload-ok"></div>
+          <div class="alert alert-error"   id="upload-err"></div>
+        </div>
+
+        <div class="card" id="previewCard" style="display:none">
+          <div class="card-title"><i class="fas fa-table"></i> Dataset Preview</div>
+          <div style="display:flex;gap:24px;margin-bottom:14px;font-size:13px;flex-wrap:wrap;align-items:center;">
+            <span>File: <strong id="prev-name" style="color:var(--accent)">—</strong></span>
+            <span>Rows: <strong id="prev-rows" style="color:var(--accent)">—</strong></span>
+            <span>Columns: <strong id="prev-cols" style="color:var(--accent)">—</strong></span>
+            <span id="prev-class-badge"></span>
+          </div>
+          <div class="preview-table-wrap">
+            <table class="preview-table" id="previewTable"></table>
+          </div>
+          <div class="btn-row" style="margin-top:16px;">
+            <button class="btn btn-accent" id="btnTrainUploaded" onclick="trainWithUploaded()" style="display:none">
+              <i class="fas fa-brain"></i> Train on This Dataset
+            </button>
+            <button class="btn btn-outline" id="btnEvalUploaded" onclick="goEvaluate()" style="display:none">
+              <i class="fas fa-chart-bar"></i> Evaluate with Trained Models
+            </button>
+            <button class="btn btn-ghost" id="btnPredictUploaded" onclick="goPredict()" style="display:none">
+              <i class="fas fa-wand-magic-sparkles"></i> Predict with Trained Models
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── TRAIN ───────────────────────────────────────────────────────── -->
+      <section id="sec-train" class="section">
+        <div class="page-header">
+          <h1>Train Models</h1>
+          <p>Train all 4 algorithms on the active dataset in one click</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><i class="fas fa-microchip"></i> Training Pipeline</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;">
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;font-size:12px;">
+              <i class="fas fa-tree" style="color:var(--accent);display:block;font-size:20px;margin-bottom:6px;"></i>
+              Decision Tree
+            </div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;font-size:12px;">
+              <i class="fas fa-seedling" style="color:var(--accent2);display:block;font-size:20px;margin-bottom:6px;"></i>
+              Random Forest
+            </div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;font-size:12px;">
+              <i class="fas fa-circle-nodes" style="color:#0ea5e9;display:block;font-size:20px;margin-bottom:6px;"></i>
+              KNN
+            </div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;font-size:12px;">
+              <i class="fas fa-vector-square" style="color:#8b5cf6;display:block;font-size:20px;margin-bottom:6px;"></i>
+              SVM
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-accent" onclick="trainModels()">
+              <i class="fas fa-play"></i> Start Training
+            </button>
+          </div>
+          <div class="alert alert-success" id="train-ok"></div>
+          <div class="alert alert-error"   id="train-err"></div>
+        </div>
+
+        <!-- Results grid populated after training -->
+        <div id="trainResultsGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;"></div>
+      </section>
+
+      <!-- ── COMPARE ─────────────────────────────────────────────────────── -->
+      <section id="sec-compare" class="section">
+        <div class="page-header">
+          <h1>Compare Models</h1>
+          <p>Side-by-side accuracy, confusion matrix, and classification metrics</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><i class="fas fa-ranking-star"></i> Accuracy Leaderboard</div>
+          <div class="table-wrap" id="compareTable">
+            <div style="color:var(--muted);font-size:13px;">Train models first.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><i class="fas fa-grid-2"></i> Confusion Matrix</div>
+          <select class="form-select" id="cmp-cm-select" onchange="loadCM('cmp-cm-select','cmp-cm-out')" style="max-width:200px;margin-bottom:12px;">
+            <option value="">Select model…</option>
+          </select>
+          <div class="cm-wrap" id="cmp-cm-out"></div>
+        </div>
+      </section>
+
+      <!-- ── PREDICT ─────────────────────────────────────────────────────── -->
+      <section id="sec-predict" class="section">
+        <div class="page-header">
+          <h1>Predict Land Cover</h1>
+          <p>Manual feature input or CSV-based batch inference — with Evaluation or Prediction mode</p>
+        </div>
+
+        <!-- Best model badge -->
+        <div class="best-badge" id="bestBadge" style="display:none">
+          <i class="fas fa-trophy"></i>
+          <span id="bestBadgeText">—</span>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="mode-toggle">
+          <button class="mode-btn active" id="modeManualBtn" onclick="switchMode('manual')">
+            <i class="fas fa-keyboard"></i> Manual Input
+          </button>
+          <button class="mode-btn" id="modeEvalBtn" onclick="switchMode('eval')">
+            <i class="fas fa-chart-bar"></i> Evaluation Mode
+          </button>
+          <button class="mode-btn" id="modePredBtn" onclick="switchMode('pred')">
+            <i class="fas fa-wand-magic-sparkles"></i> Prediction Mode
+          </button>
+          <button class="mode-btn" id="modeChangeBtn" onclick="switchMode('change')">
+            <i class="fas fa-code-compare"></i> Change Detection
+          </button>
+        </div>
+
+        <!-- ── Manual Input Panel ── -->
+        <div class="mode-panel active" id="panel-manual">
+          <div class="card">
+            <div class="card-title"><i class="fas fa-sliders"></i> Feature Inputs</div>
+            <div class="form-grid" id="featureInputs"></div>
+            <div class="divider"></div>
+            <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+              <div class="form-group" style="min-width:180px;">
+                <label class="form-label">Model</label>
+                <select class="form-select" id="modelSelect">
+                  <option value="">Select model…</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-accent" onclick="runPredict()">
+                  <i class="fas fa-wand-magic-sparkles"></i> Predict
+                </button>
+                <button class="btn btn-outline" onclick="runPredictAll()">
+                  <i class="fas fa-layer-group"></i> Compare All Models
+                </button>
+              </div>
+            </div>
+            <div class="pred-result" id="singleResult">
+              <div class="pred-label">Predicted Class</div>
+              <div class="pred-value" id="singleValue">—</div>
+              <div class="pred-model" id="singleModel"></div>
+            </div>
+            <div id="allResultsWrap" style="display:none;margin-top:16px;">
+              <div class="card-title" style="margin-bottom:10px;"><i class="fas fa-layer-group"></i> All Model Predictions</div>
+              <div class="pred-all-grid" id="allResultsGrid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Evaluation Mode Panel ── -->
+        <div class="mode-panel" id="panel-eval">
+          <div class="card">
+            <div class="card-title"><i class="fas fa-chart-bar"></i> Evaluation Mode — CSV with Labels</div>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">
+              Upload a CSV that includes the <code style="color:var(--accent)">class</code> column. The system will compare predictions against actual labels and show accuracy, confusion matrix, and an actual vs predicted table.
+            </p>
+            <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+              <div class="form-group" style="min-width:180px;">
+                <label class="form-label">Model to Evaluate</label>
+                <select class="form-select" id="evalModelSelect">
+                  <option value="">Select model…</option>
+                </select>
+              </div>
+              <button class="btn btn-accent" onclick="runEvalCSV()">
+                <i class="fas fa-chart-bar"></i> Run Evaluation
+              </button>
+            </div>
+            <div class="alert alert-error" id="eval-err"></div>
+            <div id="evalResults" style="display:none;margin-top:16px;">
+              <div class="eval-model-grid" id="evalModelGrid"></div>
+              <div class="card" style="margin-bottom:12px;">
+                <div class="card-title"><i class="fas fa-grid-2"></i> Confusion Matrix — <span id="evalCMModelName"></span></div>
+                <div class="cm-wrap" id="eval-cm-out"></div>
+              </div>
+              <div class="card" style="margin-bottom:0;">
+                <div class="card-title"><i class="fas fa-table"></i> Actual vs Predicted (first 20 rows)</div>
+                <div class="table-wrap">
+                  <table class="avp-table">
+                    <thead><tr><th>#</th><th>Actual</th><th>Predicted</th><th>Match</th></tr></thead>
+                    <tbody id="avpTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Prediction Mode Panel ── -->
+        <div class="mode-panel" id="panel-pred">
+          <div class="card">
+            <div class="card-title"><i class="fas fa-wand-magic-sparkles"></i> Prediction Mode — CSV without Labels</div>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">
+              Upload a CSV without a <code style="color:var(--accent)">class</code> column (or it will be dropped automatically). The system returns predicted classes for every row.
+            </p>
+            <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+              <div class="form-group" style="min-width:180px;">
+                <label class="form-label">Model</label>
+                <select class="form-select" id="predCsvModelSelect">
+                  <option value="">Select model…</option>
+                </select>
+              </div>
+              <button class="btn btn-accent" onclick="runPredictCSV()">
+                <i class="fas fa-play"></i> Run Predictions
+              </button>
+            </div>
+            <div class="alert alert-error" id="pred-csv-err"></div>
+            <div id="predCsvResults" style="display:none;margin-top:16px;">
+              <div class="card-title" style="margin-bottom:10px;"><i class="fas fa-chart-pie"></i> Class Distribution</div>
+              <div class="dist-grid" id="distGrid"></div>
+              <div class="divider"></div>
+              <div class="card-title" style="margin-bottom:10px;"><i class="fas fa-table"></i> Predictions</div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>#</th><th>Predicted Class</th></tr></thead>
+                  <tbody id="predCsvTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Change Detection Panel ── -->
+        <div class="mode-panel" id="panel-change">
+          <div class="card">
+            <div class="card-title"><i class="fas fa-code-compare"></i> Change Detection — Land Cover Growth Analysis</div>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+              Upload two CSVs from different time periods. The trained model predicts land cover for both and computes per-class growth or decline.
+            </p>
+
+            <!-- Upload row -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+              <div>
+                <div class="form-label" style="margin-bottom:8px;"><i class="fas fa-clock-rotate-left" style="color:var(--muted);margin-right:6px;"></i>Past Dataset (Earlier Period)</div>
+                <div class="cd-upload-zone" id="cdPastZone" onclick="document.getElementById('cdPastInput').click()">
+                  <i class="fas fa-cloud-arrow-up"></i>
+                  <p id="cdPastLabel">Click or drag to upload past CSV</p>
+                </div>
+                <input type="file" id="cdPastInput" accept=".csv" style="display:none" onchange="handleCDUpload(this,'past')">
+              </div>
+              <div>
+                <div class="form-label" style="margin-bottom:8px;"><i class="fas fa-calendar-check" style="color:var(--accent);margin-right:6px;"></i>Current Dataset (Later Period)</div>
+                <div class="cd-upload-zone" id="cdCurrentZone" onclick="document.getElementById('cdCurrentInput').click()">
+                  <i class="fas fa-cloud-arrow-up"></i>
+                  <p id="cdCurrentLabel">Click or drag to upload current CSV</p>
+                </div>
+                <input type="file" id="cdCurrentInput" accept=".csv" style="display:none" onchange="handleCDUpload(this,'current')">
+              </div>
+            </div>
+
+            <!-- Model select + run -->
+            <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+              <div class="form-group" style="min-width:180px;">
+                <label class="form-label">Model</label>
+                <select class="form-select" id="cdModelSelect">
+                  <option value="">Select model…</option>
+                </select>
+              </div>
+              <button class="btn btn-accent" onclick="runChangeDetection()">
+                <i class="fas fa-code-compare"></i> Analyse Change
+              </button>
+            </div>
+            <div class="alert alert-error" id="cd-err"></div>
+          </div>
+
+          <!-- Results (hidden until run) -->
+          <div id="cdResults" style="display:none;">
+
+            <!-- Summary cards row -->
+            <div class="cd-summary-row" id="cdSummaryCards"></div>
+
+            <!-- Distribution tables side by side -->
+            <div class="charts-row" style="margin-bottom:16px;">
+              <div class="card">
+                <div class="card-title"><i class="fas fa-clock-rotate-left"></i> Past Distribution</div>
+                <div id="cdPastDist"></div>
+              </div>
+              <div class="card">
+                <div class="card-title"><i class="fas fa-calendar-check" style="color:var(--accent)"></i> Current Distribution</div>
+                <div id="cdCurrentDist"></div>
+              </div>
+            </div>
+
+            <!-- Comparison chart -->
+            <div class="card">
+              <div class="card-title"><i class="fas fa-chart-bar"></i> Past vs Current — Class Distribution</div>
+              <div class="chart-wrap" style="height:280px;"><canvas id="cdCompareChart"></canvas></div>
+            </div>
+
+            <!-- Growth analysis table -->
+            <div class="card">
+              <div class="card-title"><i class="fas fa-arrow-trend-up"></i> Growth Analysis</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Land Cover Class</th>
+                      <th>Past Count</th>
+                      <th>Current Count</th>
+                      <th>Change</th>
+                      <th>Trend</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cdGrowthTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Insights -->
+            <div class="card">
+              <div class="card-title"><i class="fas fa-lightbulb"></i> Change Insights</div>
+              <div class="insights-list" id="cdInsightsList"></div>
+            </div>
+
+          </div>
+        </div>
+
+      </section>
+      <section id="sec-insights" class="section">
+        <div class="page-header">
+          <h1>Model Insights</h1>
+          <p>Data-driven observations about algorithm performance on this dataset</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><i class="fas fa-lightbulb"></i> Analysis</div>
+          <div class="insights-list" id="insightsList">
+            <div style="color:var(--muted);font-size:13px;">Train models to generate insights.</div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app-shell -->
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">Training models…</div>
+  <div class="loading-sub">This may take a few seconds</div>
+</div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
